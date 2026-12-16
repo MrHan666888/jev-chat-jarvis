@@ -575,27 +575,32 @@ open class ChatCaptureService : AccessibilityService() {
                         // analyzing=true — that bricked every later round.
                         completed()
                     }
-                }
-                submitAnalysis {
-                    var replyError: String? = null
-                    val t0 = SystemClock.elapsedRealtime()
-                    val ranked = try {
-                        withHardTimeout(REPLY_TIMEOUT_MS, "回复接口") {
-                            client.draftAndRank(snapshot, rel, ctx, count)
+                    // JynTau 版联动：判断完成后串行起草（携带判断结论，不再蒙眼写候选）；
+                    // judge 失败时 analysis=null，起草照常运行保持可用性
+                    submitAnalysis {
+                        var replyError: String? = null
+                        val t0 = SystemClock.elapsedRealtime()
+                        val ranked = try {
+                            withHardTimeout(REPLY_TIMEOUT_MS, "回复接口") {
+                                client.draftAndRank(
+                                    snapshot, rel, ctx, count,
+                                    analysis = judgment?.takeIf { it.error == null }
+                                )
+                            }
+                        } catch (e: Exception) {
+                            replyError = replyErrorText(e)
+                            Log.w(TAG, "reply failed after ${SystemClock.elapsedRealtime() - t0}ms: $replyError")
+                            emptyList()
                         }
-                    } catch (e: Exception) {
-                        replyError = replyErrorText(e)
-                        Log.w(TAG, "reply failed after ${SystemClock.elapsedRealtime() - t0}ms: $replyError")
-                        emptyList()
-                    }
-                    if (replyError == null) {
-                        Log.i(TAG, "reply ok after ${SystemClock.elapsedRealtime() - t0}ms ranked=${ranked.size}")
-                    }
-                    main.post {
-                        if (isCurrent(token)) {
-                            overlay?.showReplies(ranked, replyError) { text -> fillInput(token, text) }
+                        if (replyError == null) {
+                            Log.i(TAG, "reply ok after ${SystemClock.elapsedRealtime() - t0}ms ranked=${ranked.size}")
                         }
-                        completed() // outside the guard: see the judge round
+                        main.post {
+                            if (isCurrent(token)) {
+                                overlay?.showReplies(ranked, replyError) { text -> fillInput(token, text) }
+                            }
+                            completed() // outside the guard: see the judge round
+                        }
                     }
                 }
             }

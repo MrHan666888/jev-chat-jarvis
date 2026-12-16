@@ -30,9 +30,11 @@ class JevClient(prefs: Prefs) {
         relationship: String,
         ctx: ChatContext? = null,
         count: Int = 3,
-        avoid: List<String> = emptyList()
+        avoid: List<String> = emptyList(),
+        analysis: Analysis? = null
     ): List<RankedReply> {
-        val candidates = replyClient.draft(snapshot, relationship, ctx, count, avoid)
+        // JynTau 版联动：判断结论传给起草——候选与意图/危险等级/最佳动作一致
+        val candidates = replyClient.draft(snapshot, relationship, ctx, count, avoid, analysis)
         if (candidates.size <= 1) return candidates.map { RankedReply(it, 1.0) }
         return judgeClient.rank(snapshot, relationship, candidates, ctx)
     }

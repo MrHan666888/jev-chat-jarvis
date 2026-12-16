@@ -1,6 +1,7 @@
 package com.jev.probe.jev
 
 import com.jev.probe.core.AdvisorProfile
+import com.jev.probe.core.Analysis
 import com.jev.probe.core.ChatSnapshot
 import com.jev.probe.core.Prefs
 import com.jev.probe.core.kb.ChatContext
@@ -28,10 +29,11 @@ class ReplyClient(private val prefs: Prefs) {
         relationship: String,
         ctx: ChatContext? = null,
         count: Int = 3,
-        avoid: List<String> = emptyList()
+        avoid: List<String> = emptyList(),
+        analysis: Analysis? = null
     ): List<String> {
         val n = count.coerceIn(1, 3)
-        val convo = snapshot.messages.takeLast(10).joinToString("\n") {
+        val convo = snapshot.messages.takeLast(15).joinToString("\n") {
             (if (it.side == "me") "我" else "对方") + "：" + it.text
         }
         // JynTau 专属版：军师人格档案前置（AdvisorProfile 由 deliverables 档案生成，
@@ -43,7 +45,18 @@ class ReplyClient(private val prefs: Prefs) {
              else "给出最稳妥、最自然的一条。") +
             "回复语言跟随对方最近一条消息：对方用英文就用自然的英文回复，用中文就用中文回复。" +
             "每条不超过 40 字（英文不超过 30 个单词），口语、自然、像真人在聊天软件里发消息。不要解释，不要加引号以外的内容，直接输出 JSON 数组。"
-        val user = knowledgeBlock(relationship, ctx) +
+        // 判断结论注入（JynTau 版联动）：起草不再蒙眼——候选必须与判断一致
+        val judgeLine = analysis?.let { a ->
+            buildString {
+                append("【判断结论（三条候选必须与之一致，不得另起炉灶）】")
+                a.trueIntent?.let { append("对方真实意图=${it.choice}；") }
+                a.dangerLevel?.let { append("危险等级=${it.score.toInt()}/9；") }
+                a.sheNeeds?.let { append("她现在需要=${it.choice}；") }
+                a.bestAction?.let { append("最佳动作=${it.choice}。") }
+                append('\n')
+            }
+        } ?: ""
+        val user = judgeLine + knowledgeBlock(relationship, ctx) +
             "关系：$relationship\n\n最近对话：\n$convo\n\n" +
             (if (avoid.isEmpty()) "" else
                 "下面这些回复已经给过，不要重复，也不要只是换个说法：\n" + avoid.joinToString("\n") { "- $it" } + "\n\n") +
