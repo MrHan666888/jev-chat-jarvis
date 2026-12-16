@@ -519,6 +519,8 @@ open class ChatCaptureService : AccessibilityService() {
 
     private fun runAnalysis() {
         val snapshot = pendingSnapshot ?: return
+        // 军师档案在线刷新（TTL 5 分钟节流，异步拉取不阻塞本回合——本回合用当前生效版）
+        com.jev.probe.core.kb.ProfileFetcher.refreshIfNeeded(this)
         if (analyzing || destroyed || !prefs.enabled) {
             // A lost round used to strand analyzing=true here forever, with
             // nothing in logcat saying why updates stopped — never again.

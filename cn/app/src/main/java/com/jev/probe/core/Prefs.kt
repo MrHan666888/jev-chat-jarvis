@@ -186,6 +186,14 @@ class Prefs(context: Context, prefsName: String = PREFS_MAIN) {
         set(v) = sp.edit().putBoolean(K_ENABLED, v).apply()
 
     /**
+     * 军师档案在线地址（JynTau 专属版）：WorkStack 文档库端点，含拉取 token。
+     * 默认内置（零配置即用）；置空 = 只用 APK 内嵌档案。
+     */
+    var advisorProfileUrl: String
+        get() = sp.getString(K_ADVISOR_URL, DEFAULT_ADVISOR_URL) ?: DEFAULT_ADVISOR_URL
+        set(v) = sp.edit().putString(K_ADVISOR_URL, v.trim()).apply()
+
+    /**
      * Conversation whitelist: titles the assistant is allowed to act on. Empty
      * set means "all conversations". Stored as a plain string set.
      */
@@ -298,6 +306,11 @@ class Prefs(context: Context, prefsName: String = PREFS_MAIN) {
         private const val K_REL = "relationship"
         private const val K_ENABLED = "enabled"
         private const val K_WHITELIST = "whitelist"
+        private const val K_ADVISOR_URL = "advisor_profile_url"
+
+        /** WorkStack 文档库军师档案端点（token 校验，网页编辑档案即生效）。 */
+        private const val DEFAULT_ADVISOR_URL =
+            "https://jyntau-workstack.kooldns.cn/api/study/advisor-profile?token=0nc7UBrl-_x0Nnvh3WdnriwoE3yyUkek"
         private const val K_OPACITY = "overlay_opacity"
         private const val K_BUBBLE_Y = "bubble_y"
         private const val K_BUBBLE_X = "bubble_x"

@@ -4,10 +4,18 @@ package com.jev.probe.core
  * 恋爱军师专属档案（JynTau 定制版）：由 deliverables/恋爱军师-SystemPrompt.md 生成。
  *
  * REPLY_SYSTEM —— 回复接口的 system（ReplyClient 拼接 JSON 输出契约后使用）；
- * JUDGE_BACKGROUND —— 判断协议 state.background 的画像前缀（JudgeClient 注入）。
- * 档案即人格：内嵌进 APK，不依赖知识库 UI 导入。
+ * JUDGE_BACKGROUND —— 判断协议 state.background 的画像前缀（JudgeClient 注入）；
+ * effective() —— 在线拉取优先（ProfileFetcher 写 remote），内嵌版兜底。
+ * 档案即人格：内嵌进 APK 兜底，日常更新走 WorkStack 文档库在线拉取，零重装。
  */
 object AdvisorProfile {
+
+    /** 在线拉取的最新档案（ProfileFetcher 成功时写入）；null = 用内嵌版。 */
+    @Volatile
+    var remote: String? = null
+
+    /** 当前生效档案：远程最新版优先，拉取失败/未配置回落内嵌版。 */
+    fun effective(): String = remote?.takeIf { it.isNotBlank() } ?: REPLY_SYSTEM
 
     /** 回复接口人格档案全文（5885 字）。 */
     val REPLY_SYSTEM = """# 角色
