@@ -30,7 +30,6 @@ class WeChatAdapter : ChatAppAdapter {
     override fun extract(root: AccessibilityNodeInfo, res: Resources): ChatSnapshot? {
         val width = res.displayMetrics.widthPixels
         val rows = ArrayList<Row>()
-        var title: String? = null
 
         val stack = ArrayDeque<AccessibilityNodeInfo>()
         stack.addLast(root)
@@ -53,10 +52,10 @@ class WeChatAdapter : ChatAppAdapter {
 
         rows.sortBy { it.top }
         val msgs = rows.map { Msg(it.side, it.text) }
-        if (title == null) {
-            title = findTitleInActionBar(root, rows.first().top, width, res, 0.15, 0.85)
-        }
-        return ChatSnapshot(title, msgs)
+        // 标题：平板分栏布局的微信标题栏自绘无文本节点（真机 dump 证实），
+        // findTitleInActionBar 会越界抓到聊天区顶部消息行（污染 title 与联系人匹配）
+        // ——微信明确置 null，联系人档案在此布局下暂不生效（可接受取舍）
+        return ChatSnapshot(null, msgs)
     }
 
     /**
