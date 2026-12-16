@@ -42,7 +42,8 @@ class WeChatAdapter : ChatAppAdapter {
                 val text = node.text?.toString()
                 if (!text.isNullOrBlank()) {
                     val b = Rect(); node.getBoundsInScreen(b)
-                    rows.add(Row(b.top, avatarSide(node, width), text))
+                    val (side, avatarDesc) = avatarInfo(node, width)
+                    rows.add(Row(b.top, side, text, avatarDesc))
                 }
             }
             for (i in node.childCount - 1 downTo 0) node.getChild(i)?.let { stack.addLast(it) }
@@ -52,18 +53,20 @@ class WeChatAdapter : ChatAppAdapter {
 
         rows.sortBy { it.top }
         val msgs = rows.map { Msg(it.side, it.text) }
-        // 标题：平板分栏布局的微信标题栏自绘无文本节点（真机 dump 证实），
-        // findTitleInActionBar 会越界抓到聊天区顶部消息行（污染 title 与联系人匹配）
-        // ——微信明确置 null，联系人档案在此布局下暂不生效（可接受取舍）
-        return ChatSnapshot(null, msgs)
+        // 会话名：对方边头像的 content-desc（微信格式「<联系人名>头像」，真机 dump 实锤；
+        // 标题栏自绘无文本节点，树里抓不到 title——头像 desc 是唯一可靠的联系人名来源）
+        val title = rows.firstOrNull { it.side == "other" && it.avatarDesc != null }
+            ?.avatarDesc?.removeSuffix("头像")?.trim()?.takeIf { it.isNotBlank() }
+        return ChatSnapshot(title, msgs)
     }
 
     /**
      * 沿消息文本 bkl 向上找行容器，行内定位头像 bk1：
-     * 头像 left 在左半屏 = 对方（other），右半屏 = 自己（me）。
+     * 头像 left 在左半屏 = 对方（other），右半屏 = 自己（me）；
+     * 顺带返回头像 content-desc（「<名>头像」——用于提取会话名）。
      * 头像嵌在 bk4 子容器里，向上每层做两级下探；找不到头像时保守按对方处理。
      */
-    private fun avatarSide(body: AccessibilityNodeInfo, width: Int): String {
+    private fun avatarInfo(body: AccessibilityNodeInfo, width: Int): Pair<String, String?> {
         var node: AccessibilityNodeInfo? = body
         var hops = 0
         while (node != null && hops < 6) {
@@ -72,11 +75,11 @@ class WeChatAdapter : ChatAppAdapter {
             if (found != null) return found
             node = node.parent
         }
-        return "other"
+        return "other" to null
     }
 
-    /** 在节点及其直接子节点的两层范围内找头像 bk1。 */
-    private fun findAvatarIn(node: AccessibilityNodeInfo, width: Int): String? {
+    /** 在节点及其直接子节点的两层范围内找头像 bk1，返回 (分边, 头像 desc)。 */
+    private fun findAvatarIn(node: AccessibilityNodeInfo, width: Int): Pair<String, String?>? {
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
             if (child.viewIdResourceName == AVATAR_ID) return sideOf(child, width)
@@ -88,12 +91,14 @@ class WeChatAdapter : ChatAppAdapter {
         return null
     }
 
-    private fun sideOf(avatar: AccessibilityNodeInfo, width: Int): String {
+    private fun sideOf(avatar: AccessibilityNodeInfo, width: Int): Pair<String, String?> {
         val b = Rect(); avatar.getBoundsInScreen(b)
-        return if (b.left < width / 2) "other" else "me"
+        val side = if (b.left < width / 2) "other" else "me"
+        val desc = avatar.contentDescription?.toString()?.trim()?.takeIf { it.isNotBlank() }
+        return side to desc
     }
 
-    private data class Row(val top: Int, val side: String, val text: String)
+    private data class Row(val top: Int, val side: String, val text: String, val avatarDesc: String?)
 
     companion object {
         private const val BODY_ID = "com.tencent.mm:id/bkl"    // 消息文本 TextView
