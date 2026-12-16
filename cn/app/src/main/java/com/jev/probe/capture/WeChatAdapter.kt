@@ -27,6 +27,12 @@ import com.jev.probe.core.Msg
 class WeChatAdapter : ChatAppAdapter {
     override val pkg = "com.tencent.mm"
 
+    /** 时间戳/日期判定（与上游 ChatAppAdapter.kt 同逻辑；原函数 file-private 无法复用） */
+    private fun isTimestampLike(t: String): Boolean =
+        Regex("""\d{1,2}[:：]\d{2}""").containsMatchIn(t) ||
+            Regex("""\d+月\d+日""").containsMatchIn(t) ||
+            t == "昨天" || t == "今天"
+
     override fun extract(root: AccessibilityNodeInfo, res: Resources): ChatSnapshot? {
         val width = res.displayMetrics.widthPixels
         val height = res.displayMetrics.heightPixels
@@ -48,7 +54,7 @@ class WeChatAdapter : ChatAppAdapter {
             if (!isChat && text != null && (text == "按住说话" || text == "Hold to Talk")) isChat = true
 
             if (!text.isNullOrBlank() && node.className?.toString() == "android.widget.TextView" &&
-                !looksLikeTimestamp(text) && text.length <= 500
+                !isTimestampLike(text) && text.length <= 500
             ) {
                 val b = Rect(); node.getBoundsInScreen(b)
                 if (b.top > topBand && b.bottom < bottomBand) {
