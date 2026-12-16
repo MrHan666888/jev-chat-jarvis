@@ -76,7 +76,7 @@ open class ChatCaptureService : AccessibilityService() {
 
     /** Adapted chat apps, keyed by package name. Apps in [BLOCKED_PKGS] are
      *  never read at all (see [maybeCapture] / [onAccessibilityEvent]). */
-    private val adapters = listOf(QQAdapter(), XAdapter(), FeishuAdapter(), WhatsAppAdapter()).associateBy { it.pkg }
+    private val adapters = listOf(QQAdapter(), XAdapter(), FeishuAdapter(), WhatsAppAdapter(), WeChatAdapter()).associateBy { it.pkg }
 
     /** Submit to the worker, ignoring rejection after the service is torn down
      *  (a stale overlay callback must never crash the process). */
@@ -924,7 +924,9 @@ open class ChatCaptureService : AccessibilityService() {
          *  screenshotted: no OCR fallback, no manual "截屏识别一次". */
         private val NO_SCREENSHOT_PKGS = setOf(WhatsAppRules.PACKAGE)
 
-        private val BLOCKED_PKGS = setOf("com.tencent.mm", "cn.soulapp.android")
+        // JynTau 专属版：com.tencent.mm 移出黑名单（WeChatAdapter 启发式适配，风控风险自担）；
+    // cn.soulapp.android 保留（Soul 内容保护仍未验证）
+    private val BLOCKED_PKGS = setOf("cn.soulapp.android")
 
         /** Shown once per visit to a blocked app. Plain words, full-width
          *  punctuation; steers the user to a supported app. */

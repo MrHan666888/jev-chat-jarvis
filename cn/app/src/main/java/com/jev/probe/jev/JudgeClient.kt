@@ -1,6 +1,7 @@
 package com.jev.probe.jev
 
 import android.util.Log
+import com.jev.probe.core.AdvisorProfile
 import com.jev.probe.core.Analysis
 import com.jev.probe.core.ChatSnapshot
 import com.jev.probe.core.Choice
@@ -76,7 +77,11 @@ class JudgeClient(private val prefs: Prefs) {
         ctx: ChatContext?,
         questions: JSONObject
     ): JSONObject {
-        val background = ctx?.background(relationship) ?: ""
+        val background = listOf(
+            // JynTau 专属版：军师画像/决策规则前缀（知识库命中在前置档案之后拼接）
+            AdvisorProfile.JUDGE_BACKGROUND,
+            ctx?.background(relationship) ?: ""
+        ).filter { it.isNotBlank() }.joinToString("\n")
         val history = ctx?.history ?: emptyList()
         val enriched = background.isNotBlank() || history.isNotEmpty()
         return try {

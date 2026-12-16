@@ -1,5 +1,6 @@
 package com.jev.probe.jev
 
+import com.jev.probe.core.AdvisorProfile
 import com.jev.probe.core.ChatSnapshot
 import com.jev.probe.core.Prefs
 import com.jev.probe.core.kb.ChatContext
@@ -33,7 +34,10 @@ class ReplyClient(private val prefs: Prefs) {
         val convo = snapshot.messages.takeLast(10).joinToString("\n") {
             (if (it.side == "me") "我" else "对方") + "：" + it.text
         }
-        val sys = "你是即时通讯回复助手。只输出一个 JSON 数组，含且仅含 $n 条候选回复文本，" +
+        // JynTau 专属版：军师人格档案前置（AdvisorProfile 由 deliverables 档案生成），
+        // 原 JSON 输出契约保持不变——档案管风格与判断，契约管输出格式。
+        val sys = AdvisorProfile.REPLY_SYSTEM + "\n\n【输出契约（最高优先级）】" +
+            "只输出一个 JSON 数组，含且仅含 $n 条候选回复文本，" +
             (if (n > 1) "各条策略要有区别（例如：一条稳妥承接、一条给具体行动或承诺、一条简短低姿态）。"
              else "给出最稳妥、最自然的一条。") +
             "回复语言跟随对方最近一条消息：对方用英文就用自然的英文回复，用中文就用中文回复。" +
