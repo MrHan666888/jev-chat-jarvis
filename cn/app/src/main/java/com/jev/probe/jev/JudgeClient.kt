@@ -1,7 +1,6 @@
 package com.jev.probe.jev
 
 import android.util.Log
-import com.jev.probe.core.AdvisorProfile
 import com.jev.probe.core.Analysis
 import com.jev.probe.core.ChatSnapshot
 import com.jev.probe.core.Choice
@@ -77,11 +76,12 @@ class JudgeClient(private val prefs: Prefs) {
         ctx: ChatContext?,
         questions: JSONObject
     ): JSONObject {
-        val background = listOf(
-            // JynTau 专属版：军师画像/决策规则前缀（知识库命中在前置档案之后拼接）
-            AdvisorProfile.JUDGE_BACKGROUND,
-            ctx?.background(relationship) ?: ""
-        ).filter { it.isNotBlank() }.joinToString("\n")
+        // JynTau 专属版回退：军师档案不进判断协议——上游 alpha/decisions 对
+        // state.background 字段返回 422（未验证该扩展字段），导致每次判断双发
+        // （retry plain）。判断输出是结构化选择，档案对判断增益有限，主战场在
+        // 回复接口（AdvisorProfile.REPLY_SYSTEM 已正常工作）。待上游验证扩展
+        // 字段后可用 AdvisorProfile.JUDGE_BACKGROUND 重新启用。
+        val background = ctx?.background(relationship) ?: ""
         val history = ctx?.history ?: emptyList()
         val enriched = background.isNotBlank() || history.isNotEmpty()
         return try {
