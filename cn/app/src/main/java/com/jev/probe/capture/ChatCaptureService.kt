@@ -415,8 +415,11 @@ open class ChatCaptureService : AccessibilityService() {
             }
             NewMessageGate.Verdict.FIRST_LOOK, NewMessageGate.Verdict.NEW_FROM_OTHER -> Unit
         }
+        // JynTau debug：打原文前 40 字用于分边/采集正确性验证（本机 logcat，上线可移除）
         Log.d(TAG, "snapshot[$pkg] title=${snapshot.title} n=${snapshot.messages.size} " +
-            snapshot.messages.takeLast(6).joinToString(" | ") { "${it.side}:${it.text.length}" }) // sides + lengths only, never content
+            snapshot.messages.takeLast(6).joinToString(" | ") {
+                (if (it.side == "me") "我" else "对") + ":" + it.text.take(40)
+            })
 
         // Trigger only when the newest message is from the other person, and only
         // if auto-analyze is on. Otherwise show the idle bubble (tap to analyze).
