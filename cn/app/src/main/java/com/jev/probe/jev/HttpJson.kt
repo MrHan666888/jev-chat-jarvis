@@ -120,7 +120,7 @@ object HttpJson {
     /** OpenRouter wants attribution headers; other hosts reject unknown ones politely. */
     fun headersFor(url: String): Map<String, String> =
         if (url.contains("openrouter.ai", ignoreCase = true))
-            mapOf("HTTP-Referer" to "https://jev-assistant.local", "X-Title" to "Jev Assistant")
+            mapOf("HTTP-Referer" to "https://jyntau-assistant.local", "X-Title" to "JynTau Chat Assistant")
         else emptyMap()
 
     /** Human-readable transport failures (no key material ever appears here). */

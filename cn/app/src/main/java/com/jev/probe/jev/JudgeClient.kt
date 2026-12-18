@@ -39,7 +39,14 @@ class JudgeClient(private val prefs: Prefs) {
                 tensionResolved = answers.optJSONObject("tension_resolved")?.optDouble("noul"),
                 literalQuestion = answers.optJSONObject("literal_question")?.optDouble("noul"),
                 rankedReplies = emptyList(),
-                latencyMs = System.currentTimeMillis() - start
+                latencyMs = System.currentTimeMillis() - start,
+                subtextType = parseChoice(answers.optJSONObject("subtext_type")),
+                windowOpen = answers.optJSONObject("window_open")?.optDouble("noul"),
+                replyTier = parseChoice(answers.optJSONObject("reply_tier")),
+                herTemperament = parseChoice(answers.optJSONObject("her_temperament")),
+                herEnergy = parseChoice(answers.optJSONObject("her_energy")),
+                herSensitivity = parseChoice(answers.optJSONObject("her_sensitivity")),
+                herDirectness = parseChoice(answers.optJSONObject("her_directness"))
             )
         } catch (e: Exception) {
             Log.w(TAG, "judge failed: ${e.message}")

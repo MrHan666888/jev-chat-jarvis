@@ -247,7 +247,7 @@ open class ChatCaptureService : AccessibilityService() {
         overlay?.onManualAnalyze = {
             currentSnapshot?.let { pendingSnapshot = it; runAnalysis() }
         }
-        overlay?.onRegenerate = { regenerateReplies() }
+        overlay?.onRegenerate = { instruction -> regenerateReplies(instruction) }
         // Bubble menu: file the open conversation as a knowledge-base contact.
         // Contacts are never created automatically — this is the one-tap way in.
         overlay?.onSaveContact = {
@@ -454,8 +454,8 @@ open class ChatCaptureService : AccessibilityService() {
         main.postDelayed(confirmLeave, LEAVE_CONFIRM_MS)
     }
 
-    /** "换一组" / 重试: redraft the candidates only; the judgment on the card stays. */
-    private fun regenerateReplies() {
+    /** "换一组" / 快捷方向重写 / 重试: redraft candidates only; the judgment on the card stays. */
+    private fun regenerateReplies(instruction: String = "") {
         if (analyzing || regenerating || destroyed || !prefs.enabled) return
         val snapshot = lastAnalyzed ?: currentSnapshot ?: return
         val token = session.token() ?: return
@@ -472,7 +472,7 @@ open class ChatCaptureService : AccessibilityService() {
             var replyError: String? = null
             val ranked = try {
                 withHardTimeout(REPLY_TIMEOUT_MS, "回复接口") {
-                    client.draftAndRank(snapshot, rel, ctx, count, avoid)
+                    client.draftAndRank(snapshot, rel, ctx, count, avoid, instruction = instruction)
                 }
             } catch (e: Exception) {
                 replyError = replyErrorText(e)

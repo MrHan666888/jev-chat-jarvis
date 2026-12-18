@@ -48,7 +48,15 @@ data class Analysis(
     val literalQuestion: Double?,
     val rankedReplies: List<RankedReply>,
     val latencyMs: Long,
-    val error: String? = null
+    val error: String? = null,
+    // JynTau 定制：深层含义与对方性格实时画像（旧调用方不传时默认 null，保持兼容）
+    val subtextType: Choice? = null,
+    val windowOpen: Double? = null,
+    val replyTier: Choice? = null,
+    val herTemperament: Choice? = null,
+    val herEnergy: Choice? = null,
+    val herSensitivity: Choice? = null,
+    val herDirectness: Choice? = null
 )
 
 data class Choice(val choice: String, val confidence: Double, val probabilities: Map<String, Double>)

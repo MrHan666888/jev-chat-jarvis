@@ -25,6 +25,7 @@ import android.widget.Toast
 import com.jev.probe.core.Analysis
 import com.jev.probe.core.Prefs
 import com.jev.probe.core.RankedReply
+import com.jev.probe.jev.JevQuestions
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -69,8 +70,8 @@ class OverlayController(private val ctx: Context) {
     /** Header tap with nothing to show yet (or after an error): analyze the open chat. */
     var onManualAnalyze: (() -> Unit)? = null
 
-    /** "换一组" / retry: draft a new set of candidates for the same judgment. */
-    var onRegenerate: (() -> Unit)? = null
+    /** "换一组" / retry / quick-direction rewrite: direction text (blank = plain redraft). */
+    var onRegenerate: ((String) -> Unit)? = null
 
     /** Menu → file the open conversation as a knowledge-base contact. */
     var onSaveContact: (() -> Unit)? = null
@@ -178,7 +179,7 @@ class OverlayController(private val ctx: Context) {
 
     private fun buildBubble(): View {
         val b = TextView(ctx).apply {
-            text = "Jev"; setTextColor(Color.WHITE); gravity = Gravity.CENTER; textSize = 13f
+            text = "专属模型"; setTextColor(Color.WHITE); gravity = Gravity.CENTER; textSize = 10f
             setTypeface(typeface, Typeface.BOLD)
             alpha = 0.7f
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(235, 58, 122, 254)) }
@@ -471,7 +472,7 @@ class OverlayController(private val ctx: Context) {
                 pill.setTextColor(Color.WHITE); pill.background = card(10, dangerColor(lvl))
             }
             errorMsg != null -> { pill.text = "出错"; pill.setTextColor(Color.WHITE); pill.background = card(10, Color.parseColor("#DC2626")) }
-            else -> { pill.text = "Jev"; pill.setTextColor(Color.WHITE); pill.background = card(10, Color.parseColor("#3A7AFE")) }
+            else -> { pill.text = "专属模型"; pill.setTextColor(Color.WHITE); pill.background = card(10, Color.parseColor("#3A7AFE")) }
         }
         headText?.text = when {
             a?.trueIntent != null -> INTENT[a.trueIntent.choice] ?: a.trueIntent.choice
@@ -502,11 +503,26 @@ class OverlayController(private val ctx: Context) {
                 b.addView(line("对方真实意图：${INTENT[it.choice] ?: it.choice}", "#111827", 14f, true))
                 b.addView(hint("把握 ${(it.confidence * 100).roundToInt()}%"))
             }
+            a.subtextType?.let {
+                b.addView(line("潜台词：${JevQuestions.SUBTEXT[it.choice] ?: it.choice}", "#111827", 13f, true))
+            }
             val bits = ArrayList<String>()
             a.sheNeeds?.let { bits.add("要${NEEDS[it.choice] ?: it.choice}") }
             a.bestAction?.let { bits.add(ACTION[it.choice] ?: it.choice) }
+            a.replyTier?.let { bits.add("档位:${JevQuestions.TIER[it.choice] ?: it.choice}") }
+            a.windowOpen?.let { w -> if (!w.isNaN()) bits.add(if (w >= 0.5) "窗口:开" else "窗口:关") }
             a.shouldReplyNow?.let { bits.add(if (it >= 0.5) "可给实质" else "先别给实质") }
             if (bits.isNotEmpty()) b.addView(line(bits.joinToString("  ·  "), "#374151", 13f))
+            a.herTemperament?.let { t ->
+                val label = JevQuestions.TEMPERAMENT[t.choice] ?: t.choice
+                val dims = ArrayList<String>()
+                a.herEnergy?.let { dims.add("外向 ${JevQuestions.LEVEL[it.choice] ?: it.choice}") }
+                a.herSensitivity?.let { dims.add("敏感 ${JevQuestions.LEVEL[it.choice] ?: it.choice}") }
+                a.herDirectness?.let { dims.add("直接 ${JevQuestions.LEVEL[it.choice] ?: it.choice}") }
+                val suffix = if (dims.isEmpty()) "" else "（${dims.joinToString(" · ")}）"
+                b.addView(line("对方性格：${label}${suffix}", "#111827", 13f, true))
+                JevQuestions.TEMPERAMENT_TIPS[t.choice]?.let { b.addView(hint("应对：${it}")) }
+            }
             a.tensionResolved?.let { if (it >= 0.7) b.addView(line("✓ 紧张已缓解", "#16A34A", 12f)) }
         } else if (judgeWaiting) {
             b.addView(waitHint("分析中"))
@@ -516,7 +532,7 @@ class OverlayController(private val ctx: Context) {
         b.addView(divider())
         val list = replies.orEmpty()
         val ranked = list.size > 1
-        b.addView(hint(if (ranked) "候选回复（Jev 排序）" else "候选回复"))
+        b.addView(hint(if (ranked) "候选回复（专属模型排序）" else "候选回复"))
         when {
             list.isNotEmpty() -> list.forEachIndexed { i, r -> b.addView(replyCard(i + 1, r.text, (r.prob * 100).roundToInt(), ranked)) }
             repliesWaiting -> b.addView(waitHint("生成中"))
@@ -528,6 +544,12 @@ class OverlayController(private val ctx: Context) {
                 }
                 b.addView(line(msg, "#DC2626", 12f))
             }
+        }
+        // JynTau 定制：不满意时的快捷方向（点一下按该方向重写候选；只重写，不发送）
+        if (list.isNotEmpty() && !repliesWaiting && !judgeWaiting) {
+            b.addView(hint("不满意？点一个方向重写"))
+            b.addView(directionRow(QUICK_DIRECTIONS.take(3)))
+            b.addView(directionRow(QUICK_DIRECTIONS.drop(3)))
         }
         // Footer: status on the left, "换一组" (or 重试) on the right.
         val footer = LinearLayout(ctx).apply {
@@ -542,9 +564,34 @@ class OverlayController(private val ctx: Context) {
         else left.text = if (list.isNotEmpty()) "${list.size} 条候选" else ""
         footer.addView(left)
         if (!repliesWaiting && !judgeWaiting) {
-            footer.addView(pill(if (list.isEmpty()) "重试" else "换一组", primary = false) { onRegenerate?.invoke() })
+            footer.addView(pill(if (list.isEmpty()) "重试" else "换一组", primary = false) { onRegenerate?.invoke("") })
         }
         b.addView(footer)
+    }
+
+    /** 两行快捷方向按钮中的一行：每个按钮等宽，点按把完整方向文案交给重写回调。 */
+    private fun directionRow(items: List<Pair<String, String>>): View {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(4) }
+        }
+        items.forEach { pair ->
+            row.addView(chip(pair.first) { onRegenerate?.invoke(pair.second) })
+        }
+        return row
+    }
+
+    /** 小号圆角方向按钮（浅蓝底蓝字）。 */
+    private fun chip(label: String, onClick: () -> Unit) = TextView(ctx).apply {
+        text = label; textSize = 12f; gravity = Gravity.CENTER
+        setTextColor(Color.parseColor("#3A7AFE"))
+        background = card(14, Color.parseColor("#EAF1FF"))
+        setPadding(dp(4), dp(5), dp(4), dp(5))
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            .apply { leftMargin = dp(4); rightMargin = dp(4) }
+        setOnClickListener { onClick() }
     }
 
     private fun waitHint(label: String): TextView = hint("$label…").also { waitLabels.add(it to label) }
@@ -636,6 +683,16 @@ class OverlayController(private val ctx: Context) {
     companion object {
         /** The card gives up on a round after this long, whatever the service is doing. */
         private const val UI_LIMIT_S = 40
+
+        /** JynTau 定制：不满意时的快捷重写方向（与 Windows 版保持一致）。 */
+        private val QUICK_DIRECTIONS = listOf(
+            "暧昧升温" to "往暧昧一点的方向聊，带点调侃和暧昧的张力，但别油腻、不要直接表白",
+            "逆向出牌" to "逆向思考、不按常规出牌，用出人意料的切入或反转接话，制造反差和新鲜感",
+            "调动情绪" to "调动她的情绪起伏：先调侃推拉、再给一点在意，让她有情绪波动但不尴尬",
+            "主动邀约" to "自然地往约见面或一起做点什么上带，给出具体轻松的时间或选项",
+            "更简短" to "更简短自然，像随手打字，不超过二十个字，不要解释",
+            "换个说法" to "换一种完全不同的说法和切入角度，语气更真诚自然"
+        )
 
         private val INTENT = mapOf(
             "confirm_you_care" to "确认你在不在乎", "vent_anger" to "在发泄情绪",

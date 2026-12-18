@@ -164,7 +164,108 @@ object JevQuestions {
             "Tension is still present: they are waiting, testing, angry, sarcastic, " +
                 "issuing an ultimatum, or the issue is open."
         ))
+        // JynTau 定制：深层含义与对方性格实时画像（依据当前对话文字推断，非心理测评）
+        put("subtext_type", choice(
+            "What is the hidden subtext of the other person's latest message? " +
+                "Read tone and context over surface wording; if it truly is a plain statement, choose literal_share. " +
+                "If she drops a hint about being free, bored or her schedule expecting you to invite or escalate, choose opening_window. " +
+                "If she teases or tosses an ambiguous/flirty ball for you to catch, choose flirting. " +
+                "If she says she is fine / whatever / doesn't matter while clearly not fine, choose reverse_comfort. " +
+                "Cold, curt or sarcastic replies meant to push or punish you belong to cold_push, not literal_share.",
+            linkedMapOf(
+                "literal_share" to "Straightforward sharing, statement or simple question; no hidden test, hint or emotional subtext.",
+                "testing" to "Checking your reaction, memory or whether you care (loyalty test, 'you better', 'say it then').",
+                "seeking_attention" to "Acting cute, clingy or whiny to get your care and attention; wants to be coaxed.",
+                "flirting" to "Playful tease or ambiguous/flirty remark tossed to you to see if you catch the ball.",
+                "opening_window" to "Drops an availability or schedule hint (bored on weekend, free tonight) inviting you to propose or escalate.",
+                "reverse_comfort" to "'I am fine / whatever / don't bother' that clearly means hurt or wanting you to come closer.",
+                "venting" to "Angry, hurt, stressed or tired; mostly needs empathy and acknowledgement, not advice or jokes.",
+                "cold_push" to "Cold, curt, sarcastic or distant reply meant to push you or punish you until you notice and make it up."
+            )
+        ))
+        put("window_open", noul(
+            "Is the other person currently open to escalation right now " +
+                "(an invite, a light romantic move, or expressing interest)? " +
+                "Answer true when she shows warmth, playfulness, availability or responds well to your last message; " +
+                "answer false when she is cold, upset, distant, closed, or there is no opening signal yet.",
+            "Warm, playful, available, engaged, or dropping an opening window for you to invite or escalate.",
+            "Cold, upset, distant, one-word reply, busy rejection, or no romantic opening signal at all."
+        ))
+        put("reply_tier", choice(
+            "Which gear should the next reply use? " +
+                "Choose steady when the relationship is new, tense, or she needs reassurance; " +
+                "choose playful when the vibe is warm or teasing and you want attraction and emotional ups and downs; " +
+                "choose bold when she clearly shows interest or an open window and a direct invite or expression fits.",
+            linkedMapOf(
+                "steady" to "Safe, warm, considerate reply that avoids risk and builds comfort.",
+                "playful" to "Teasing, push-pull, witty reply that creates attraction and emotional movement.",
+                "bold" to "Direct, confident invite or clear expression of interest when the window is open."
+            )
+        ))
+        put("her_temperament", choice(
+            "From her wording in this chat (length, particles, initiative, teasing, coldness), " +
+                "what is her likely temperament? Infer from her behavior in the thread.",
+            linkedMapOf(
+                "warm_lively" to "Warm, outgoing; initiates and asks back.",
+                "slow_burn" to "Reserved, short replies, slow to warm up.",
+                "tsundere" to "Sharp or dismissive words hiding care; tests you.",
+                "rational_calm" to "Concrete facts, logistics, plans; little emotion.",
+                "sensitive_tender" to "Easily touched or hurt; soft, seeks reassurance.",
+                "playful_tease" to "Jokes, banter, playful challenges.",
+                "cool_aloof" to "Curt, controlled, distant."
+            )
+        ))
+        put("her_energy", choice(
+            "How outgoing and proactive does she seem in this chat?",
+            linkedMapOf(
+                "low" to "Reserved, passive, barely initiates.",
+                "mid" to "Balanced; answers and sometimes asks back.",
+                "high" to "Outgoing, proactive, drives the talk."
+            )
+        ))
+        put("her_sensitivity", choice(
+            "How emotionally sensitive does she seem in this chat?",
+            linkedMapOf(
+                "low" to "Easygoing, hard to bother.",
+                "mid" to "Average; notices tone but stays steady.",
+                "high" to "Easily hurt, over-reads tone, needs reassurance."
+            )
+        ))
+        put("her_directness", choice(
+            "How direct is her communication style?",
+            linkedMapOf(
+                "low" to "Indirect; hints or says the opposite.",
+                "mid" to "Balanced; mixes hints and plain words.",
+                "high" to "Direct; says exactly what she means."
+            )
+        ))
     }
+
+    // JynTau 定制：判断结果中文标签（卡片展示与起草小抄共用）
+    val SUBTEXT: Map<String, String> = mapOf(
+        "literal_share" to "字面分享", "testing" to "试探/测试",
+        "seeking_attention" to "撒娇求关注", "flirting" to "暧昧接球",
+        "opening_window" to "释放升级窗口", "reverse_comfort" to "反话口是心非",
+        "venting" to "情绪宣泄", "cold_push" to "冷处理敲打"
+    )
+    val TIER: Map<String, String> = mapOf(
+        "steady" to "稳健体贴", "playful" to "调侃拉扯", "bold" to "直球推进"
+    )
+    val TEMPERAMENT: Map<String, String> = mapOf(
+        "warm_lively" to "热情主动", "slow_burn" to "慢热内敛", "tsundere" to "傲娇嘴硬",
+        "rational_calm" to "理性务实", "sensitive_tender" to "敏感感性",
+        "playful_tease" to "古灵精怪", "cool_aloof" to "高冷克制"
+    )
+    val TEMPERAMENT_TIPS: Map<String, String> = mapOf(
+        "warm_lively" to "接住她的热度、给足回应，可以大方一点把气氛推高",
+        "slow_burn" to "别一次推太猛，先给安全感和轻松感，慢慢升温",
+        "tsundere" to "别和她的话硬碰硬，看行动不看字面；轻松调侃拆招再给台阶",
+        "rational_calm" to "说具体、讲重点、给选择，别煽情和绕弯",
+        "sensitive_tender" to "先接情绪、多确认感受，语气放软，避免讲道理",
+        "playful_tease" to "跟着玩梗接招，带点坏笑和反差，别太正经",
+        "cool_aloof" to "少而准，不追问不讨好，留白和节奏感比热情更有效"
+    )
+    val LEVEL: Map<String, String> = mapOf("low" to "低", "mid" to "中", "high" to "高")
 
     /**
      * Build Jev state from a snapshot (last 10 messages), optionally carrying

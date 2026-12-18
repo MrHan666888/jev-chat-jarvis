@@ -30,7 +30,8 @@ class ReplyClient(private val prefs: Prefs) {
         ctx: ChatContext? = null,
         count: Int = 3,
         avoid: List<String> = emptyList(),
-        analysis: Analysis? = null
+        analysis: Analysis? = null,
+        instruction: String = ""
     ): List<String> {
         val n = count.coerceIn(1, 3)
         val convo = snapshot.messages.takeLast(15).joinToString("\n") {
@@ -52,14 +53,32 @@ class ReplyClient(private val prefs: Prefs) {
                 a.trueIntent?.let { append("对方真实意图=${it.choice}；") }
                 a.dangerLevel?.let { append("危险等级=${it.score.toInt()}/9；") }
                 a.sheNeeds?.let { append("她现在需要=${it.choice}；") }
-                a.bestAction?.let { append("最佳动作=${it.choice}。") }
+                a.bestAction?.let { append("最佳动作=${it.choice}；") }
+                // JynTau 定制：深层含义 + 对方性格，自动指导起草语气与策略
+                a.subtextType?.let { append("潜台词=${JevQuestions.SUBTEXT[it.choice] ?: it.choice}；") }
+                a.windowOpen?.let { w -> if (!w.isNaN()) append("升级窗口=${if (w >= 0.5) "是" else "否"}；") }
+                a.replyTier?.let { append("建议档位=${JevQuestions.TIER[it.choice] ?: it.choice}；") }
+                a.herTemperament?.let { t ->
+                    val label = JevQuestions.TEMPERAMENT[t.choice] ?: t.choice
+                    val dims = ArrayList<String>()
+                    a.herEnergy?.let { c -> dims.add("外向 ${JevQuestions.LEVEL[c.choice] ?: c.choice}") }
+                    a.herSensitivity?.let { c -> dims.add("敏感 ${JevQuestions.LEVEL[c.choice] ?: c.choice}") }
+                    a.herDirectness?.let { c -> dims.add("直接 ${JevQuestions.LEVEL[c.choice] ?: c.choice}") }
+                    append("对方性格=${label}")
+                    if (dims.isNotEmpty()) append("（${dims.joinToString("、")}）")
+                    JevQuestions.TEMPERAMENT_TIPS[t.choice]?.let { append(" → 应对：${it}") }
+                    append("；")
+                }
                 append('\n')
             }
         } ?: ""
+        val rewriteLine = if (instruction.isBlank()) "" else
+            "【这次重写的额外要求（所有候选都要体现这个方向，但回复里不要提这个要求本身）】${instruction.trim()}\n"
         val user = judgeLine + knowledgeBlock(relationship, ctx) +
             "关系：$relationship\n\n最近对话：\n$convo\n\n" +
             (if (avoid.isEmpty()) "" else
                 "下面这些回复已经给过，不要重复，也不要只是换个说法：\n" + avoid.joinToString("\n") { "- $it" } + "\n\n") +
+            rewriteLine +
             "请给出 $n 条候选回复。"
         return parseN(chat(sys, user, temperature = if (avoid.isEmpty()) 0.8 else 0.95), n)
     }
